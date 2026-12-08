@@ -3,8 +3,9 @@
 Juego de preguntas multijugador en red local, inspirado en Kahoot, desarrollado en Java
 para la asignatura **Sistemas Distribuidos** (Grado en Ingeniería Informática, Universidad de La Rioja).
 
-Un servidor dirige la partida y varios clientes se conectan por TCP para responder
+Un servidor dirige las partidas y varios clientes se conectan por TCP para responder
 las mismas preguntas a la vez, con tiempo límite y ranking en directo.
+El servidor puede jugar partidas seguidas y varias a la vez.
 
 ## Estructura
 
@@ -30,11 +31,12 @@ src/
 
 ## Cómo funciona una partida
 
-1. **Arranque.** El host inicia el servidor, indica cuántos jugadores participarán y se cargan
-   las preguntas del XML. La partida queda esperando en su propio hilo.
+1. **Arranque.** El host inicia el servidor, que carga las preguntas del XML y abre
+   la primera partida. La partida queda esperando en su propio hilo.
 2. **Conexión.** Cada jugador abre un cliente y escribe su nombre.
-   El servidor le asigna un hilo propio y lo une a la partida.
-3. **Inicio.** Cuando se han unido todos los jugadores esperados, la partida empieza automáticamente.
+   El servidor le asigna un hilo propio y lo mete en la partida abierta.
+3. **Inicio.** Cuando el host escribe `start` en la consola del servidor, la partida empieza
+   con los jugadores que haya, y se abre otra nueva para los que lleguen después.
 4. **Rondas.** Para cada pregunta:
    - el servidor la envía **a todos a la vez**;
    - cada jugador responde con una letra (A-D) y recibe al momento si ha acertado o fallado
@@ -43,7 +45,19 @@ src/
      (a quien no ha contestado se le notifica "tiempo agotado");
    - el servidor envía a todos el **ranking actualizado**.
 5. **Fin.** Tras la última pregunta, todos reciben el ranking final y los clientes se cierran.
+   El servidor sigue funcionando: mientras tanto, la siguiente partida ya se puede estar llenando o jugando.
 
+En la consola del servidor, cada mensaje indica de qué partida es:
+
+```
+[Partida 1] Abierta: esperando jugadores
+[Partida 1] Se ha unido Ana
+[Partida 1] Se ha unido Jon
+[Partida 1] Empieza la partida con 2 jugadores
+[Partida 2] Abierta: esperando jugadores
+[Partida 1] Fin del tiempo para la pregunta 1
+[Partida 1] Partida terminada: Ana:30|Jon:20
+```
 
 ## Preguntas
 
@@ -74,5 +88,5 @@ Mensajes de texto, una línea por mensaje, con los campos separados por `|`.
 | S → C | `PREGUNTA\|n\|total\|enunciado\|A\|B\|C\|D` | Nueva pregunta |
 | C → S | `RESPUESTA\|n\|letra` | Respuesta del jugador (A-D) |
 | S → C | `RESULTADO\|ACIERTO`, `FALLO` o `TIEMPO` | Corrección |
-| S → C | `RANKING\|Jon:3\|Ana:2` | Clasificación tras cada pregunta |
-| S → C | `FIN\|Jon:3\|Ana:2` | Ranking final |
+| S → C | `RANKING\|Ana:30\|Jon:20` | Clasificación tras cada pregunta |
+| S → C | `FIN\|Ana:30\|Jon:20` | Ranking final |
