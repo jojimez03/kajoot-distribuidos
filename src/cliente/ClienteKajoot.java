@@ -1,7 +1,6 @@
 package cliente;
 
 import java.io.BufferedReader;
-import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
@@ -14,12 +13,18 @@ import comun.Protocolo;
 /**
  * Programa del jugador. 
  * - un hilo main que lee el teclado y envia respuestas
- * - un hilo EscucharServidor que lee y muetra todo lo que le llega al servidor
- * (Por si un jugador no responde no se quede esperando en teclado.nextLine como pasaba antes
- * Ahora, siguen llegando mensajes al cliente: tiempo agotado, ranking...)
+ * - un hilo EscucharServidor que lee y muetra todo lo que le llega del servidor
+ * Así, si un jugador no responde, no se queda bloqueado en teclado.nextLine():
+ * siguen llegando mensajes al cliente (tiempo agotado, ranking...).
  */
 public class ClienteKajoot {
     
+    /**
+     * Conecta con el servidor, se une a la partida y envía las respuestas del jugador.
+     * Pre: el servidor está arrancado en localhost y escuchando en Protocolo.PUERTO.
+     * Post: el jugador ha jugado la partida. El programa termina desde EscucharServidor
+     *       (al recibir FIN o si se cae el servidor), o aquí si no consigue entrar.
+     */
     public static void main(String[] args){
         Scanner teclado = new Scanner(System.in);
 
@@ -41,12 +46,9 @@ public class ClienteKajoot {
             }
             System.out.println("Dentro! Esperando al resto de jugadores...");
 
-            
-            // el hilo que lee
             // A partir de aqui, solo EscucharServidor va a leer "entrada"
             EscucharServidor escucha = new EscucharServidor(entrada);
             new Thread(escucha).start();
-
 
             // el main solo lee el teclado y envia respuestas
             // el programa acaba cuando EscucharServidor recibe FIN

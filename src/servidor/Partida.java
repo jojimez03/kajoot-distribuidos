@@ -6,20 +6,18 @@ import java.util.concurrent.CountDownLatch;
 import comun.Protocolo;
 
 /** 
- * Flujo de una Partida. Corre en su propio hilo: espera a que estén todos, manda cada pregunda a todos, 
- * espera respuestas (o que s acabe el tiempo limite) y manda el ranking.
+ * Flujo de una Partida. Corre en su propio hilo: espera a que el host diga "start", manda cada pregunda a todos, 
+ * espera respuestas (o que se acabe el tiempo limite) y manda el ranking.
  * Los hilos AtenderJugador y el Timer llaman a sus métodos desde fuera, por eso los que tocan el estado
- * de la ronda son syncronized.
+ * de la ronda son syncronized (todos sobre el mismo cerrojo: this).
  */
 public class Partida implements Runnable{
 
+    // tiempo para responder cada pregunta
     private static final int SEGUNDOS = 20;
 
     private List<Pregunta> preguntas;
     private List<Jugador> jugadores;
-
-    // cuantos jugadores se esperan.
-    private int numJugadores;
 
     private CountDownLatch arranque;   // llega a 0 cuando el host escribe "start"
     private boolean empezada;          // true en cuanto el host la arranca
@@ -35,6 +33,11 @@ public class Partida implements Runnable{
 
     private int id; // numero partida, para mensajes del servidor
 
+    /**
+     * Crea una partida vacía.
+     * Pre: preguntas no está vacía.
+     * Post: la partida está lista para lanzarse en el pool; esperará el "start".
+     */
     public Partida(List<Pregunta> preguntas, int id){
         this.preguntas=preguntas;
         this.arranque=new CountDownLatch(1);
@@ -47,7 +50,11 @@ public class Partida implements Runnable{
         this.id=id;
     }
 
-    // Mete a un Jugador en la partida. Devuelve false si ya está llena.
+    /**
+     * Mete a un jugador en la partida.
+     * Pre: se llama desde ServidorKajoot.unir (su cerrojo evita que choque con empezar).
+     * Post: devuelve true si ha entrado, false si la partida ya había empezado.
+     */
     public boolean unirse(Jugador j){
         if (empezada) {
             return false;
@@ -56,18 +63,26 @@ public class Partida implements Runnable{
         return true;
     }
 
-    // La arranca el host: los que estén dentro juegan, ya no entra nadie más
+    /**
+     * La arranca el host: los que estén dentro juegan, ya no entra nadie más.
+     * Pre: hay al menos un jugador (lo comprueba ServidorKajoot).
+     * Post: el hilo de la partida sale del await y empieza la primera pregunta.
+     */
     public synchronized void empezar() {
         empezada = true;
         arranque.countDown();
     }
 
-    // Cuántos jugadores hay dentro (para no arrancar una partida vacía)
+    /** Devuelve cuántos jugadores hay dentro (para no arrancar una partida vacía). */
     public synchronized int getNumJugadores() {
         return jugadores.size();
     }
 
-    // El bucle del juego
+    /**
+     * El bucle del juego: espera el start, juega todas las preguntas y manda el ranking final.
+     * Pre: se ejecuta en su propio hilo.
+     * Post: todos los jugadores han recibido FIN y el hilo del Timer está parado.
+     */
     public void run(){
         try{
             // espero a que el host diga start.
@@ -75,12 +90,16 @@ public class Partida implements Runnable{
             mostrarConId("Empieza la partida con " + jugadores.size() + " jugadores");
 
             int numPreguntas=preguntas.size();
-            this.preguntaActual=1;
+            this.preguntaActual=0;
 
             for(Pregunta p: preguntas){
-                // preparar la ronda antes de enviar la pregunta
-                respuestasRonda = new CountDownLatch(jugadores.size());
-                hanRespondido.clear();  // pregunta nueva --> todavia nadie ha respondido
+                // preparar la ronda antes de enviar la pregunta. bajo el cerrojo, porque
+                // registrarRespuesta y cerrarPorTiempo leen estas tres cosas desde otros hilos
+                synchronized (this) {
+                    preguntaActual++;
+                    hanRespondido.clear();  // pregunta nueva --> todavia nadie ha respondido
+                    respuestasRonda = new CountDownLatch(jugadores.size());
+                }
                 
                 String mensajePreg = p.toMensaje(preguntaActual, numPreguntas);
                 enviarATodos(mensajePreg);
@@ -88,34 +107,40 @@ public class Partida implements Runnable{
                 FinRonda tarea = new FinRonda(this, preguntaActual);
                 timer.schedule(tarea, SEGUNDOS * 1000);  
 
+                // esperar a que todos respondan o se acabe el tiempo
                 respuestasRonda.await();
                 tarea.cancel();
 
                 enviarATodos(Protocolo.construir(Protocolo.RANKING, ranking()));
-
-
-                preguntaActual++;
             }
 
             String rankingFinal = ranking();
             enviarATodos(Protocolo.construir(Protocolo.FIN, rankingFinal));
             mostrarConId("Partida terminada: " + rankingFinal);
-            timer.cancel();
+            timer.cancel(); // para el hilo del timer, si no se queda vivo para siempre.
 
         }catch (InterruptedException e){
             e.printStackTrace();
         }
     }
 
-    // manda el mismo mensaje a todos los jugadores
+    /**
+     * Manda el mismo mensaje a todos los jugadores de la partida.
+     * Pre: la partida ha empezado.
+     * Post: el mensaje se ha enviado a todos.
+     */
     public void enviarATodos(String mensaje){
         for(Jugador j:jugadores){
             j.enviar(mensaje);
         }
     }
 
-    // AtenderJugador la llama para regstrar la respuesta de un jugador.
-    // Aqui se corrige, suma puntos y avisa de que ha respondido
+    /**
+     * AtenderJugador la llama para registrar la respuesta de un jugador.
+     * Aquí se corrige, suman puntos y se avisa al jugador.
+     * Pre: ninguna (puede llegar en cualquier momento, también tarde o repetida).
+     * Post: si es válida, el jugador recibe su RESULTADO y cuenta como respondido.
+     */
     public synchronized void registrarRespuesta(Jugador j, int n, String letra){
          if (n != preguntaActual || !hanRespondido.add(j)) {
             return; // respuesta tardia o repetida
@@ -131,11 +156,16 @@ public class Partida implements Runnable{
         respuestasRonda.countDown();  
     }
 
-    // devuelve el ranking, de mas a menos puntos
+    /**
+     * Devuelve el ranking ordenado de más a menos puntos.
+     * Pre: ninguna.
+     * Post: la lista de jugadores no se modifica (se ordena una copia).
+     */
     private String ranking(){
         List<Jugador> quedan = new ArrayList<>(jugadores); // copia
         String[] campos = new String[quedan.size()];
 
+        // Ordenación por selección: cada vuelta saca al que más puntos tiene de los que quedan
         for(int i=0; i< campos.length; i++){
             Jugador mejor = quedan.get(0);
             for(Jugador j: quedan){
@@ -150,8 +180,12 @@ public class Partida implements Runnable{
         return String.join("|", campos);
     }
 
-    // FinRonda (hilo del Timer) la llama cuando se acaba el tiempo:
-    // avisa a los que no han respondido y descuenta por ellos para que la partida continue
+    /**
+     * FinRonda (hilo del Timer) la llama cuando se acaba el tiempo de la pregunta n.
+     * Pre: ninguna (la tarea puede llegar tarde, cuando la ronda ya terminó).
+     * Post: los que no habían respondido reciben TIEMPO y se descuenta por ellos,
+     *       para que la partida continúe.
+     */
     public synchronized void cerrarPorTiempo(int n) {
         if (n != preguntaActual) {
             return;   // esa ronda ya terminó: la tarea ha llegado tarde
@@ -168,9 +202,10 @@ public class Partida implements Runnable{
         }
     }
 
+    /** Devuelve el número de la partida. */
     public int getId() { return id; }
 
-    // Escribe en la consola del servidor indicando de qué partida es
+    /** Escribe en la consola del servidor indicando de qué partida es el mensaje. */
     private void mostrarConId(String mensaje) {
         System.out.println("[Partida " + id + "] " + mensaje);
     }

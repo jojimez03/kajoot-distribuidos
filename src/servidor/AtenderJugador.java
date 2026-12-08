@@ -10,18 +10,25 @@ import comun.Protocolo;
 public class AtenderJugador implements Runnable {
 
     private Jugador jugador;
-    // private Partida partida;
 
+    /**
+     * Crea el hilo que atenderá a un jugador.
+     * Pre: jugador tiene el socket ya conectado (aún sin nombre).
+     * Post: el hilo está listo para lanzarse en el pool.
+     */
     public AtenderJugador(Jugador jugador) {
         this.jugador=jugador;
-        // this.partida=partida;
     }
 
-    // saludo, unirse a la partida y escuchar respuestas y se las pasa a la partida (registrarRespuesta)
+    /**
+     * Saludo, unirse a la partida y escuchar respuestas, que se pasan a la partida (registrarRespuesta).
+     * Pre: ninguna.
+     * Post: el jugador se ha desconectado (o se le ha rechazado) y su socket está cerrado.
+     */
     @Override
     public void run() {
-        Partida partida = null;
         try {
+            // lo primero quee manda el cliente es NOMBRE
             String linea1 = jugador.leer();
 
             if(linea1==null) return;
@@ -30,21 +37,21 @@ public class AtenderJugador implements Runnable {
 
             if(campos[0].equals(Protocolo.NOMBRE) && campos.length==2 && !campos[1].isEmpty()){
                 jugador.setNombre(campos[1]);
+                // El OK va ANTES de unir: si fuera después, la partida podría empezar
+                // y mandarle la primera PREGUNTA antes que su OK
                 jugador.enviar(Protocolo.OK);
             }else{
                 jugador.enviar(Protocolo.construir(Protocolo.ERROR, "Error: no has introducido el nombre correctamente"));
                 return;
             }
 
-            /*if(!partida.unirse(jugador)){
-                jugador.enviar(Protocolo.construir(Protocolo.ERROR, "error al entrar o partida llena"));
-                return;
-            }*/
-            partida = ServidorKajoot.unir(jugador);
+            // siempre hay una partida abierta esperando el start
+            Partida partida = ServidorKajoot.unir(jugador);
 
             System.out.println("[Partida " + partida.getId() + "] Se ha unido " + jugador.getNombre());
         
-
+            // A partir de aquí solo escucha los RESPUESTA|n|letra de su jugador y se los pasa
+            // a la partida. Lo demás se ignora. La partida decide si la respuesta vale.
             String linea;
             while((linea=jugador.leer()) != null){ // leo las respuestas
                 String[] campos2 = Protocolo.partir(linea);
@@ -56,8 +63,6 @@ public class AtenderJugador implements Runnable {
                         // numero no válido, ignoro el mensaje
                     }
                 }
-
-
             }
             System.out.println("[Partida " + partida.getId() + "] " + jugador.getNombre() + " se ha desconectado");
         
