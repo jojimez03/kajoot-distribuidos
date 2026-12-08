@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.net.*;
 import java.util.concurrent.Executors;
 import java.util.List;
-import java.util.Scanner;
 import java.util.concurrent.ExecutorService;
 
 
@@ -16,18 +15,44 @@ import comun.Protocolo;
  */
 public class ServidorKajoot {
     
+    private static Partida abierta;
+    private static List<Pregunta> preguntas;
+    private static ExecutorService pool;
+
+    // Crea una partida vacía y se queda esperando el start
+    private static void abrirNueva() {
+        abierta = new Partida(preguntas);
+        pool.execute(abierta);
+        System.out.println("Nueva partida abierta: esperando jugadores");
+    }
+
+    // La llama AtenderJugador: mete al jugador en la abierta y le dice en cuál está
+    public static synchronized Partida unir(Jugador j) {
+        abierta.unirse(j);
+        return abierta;
+    }
+
+    // La llama ConsolaHost con "start": arranca la abierta y abre otra
+    public static synchronized void empezar() {
+        if (abierta.getNumJugadores() == 0) {
+            System.out.println("No hay jugadores todavía");
+            return;
+        }
+        abierta.empezar();
+        abrirNueva();
+    }
+
     public static void main(String[] args){
 
         try(ServerSocket ss = new ServerSocket(Protocolo.PUERTO)){
-            ExecutorService pool = Executors.newCachedThreadPool();
+            pool = Executors.newCachedThreadPool();
             System.out.println("Servidor escuchando en el puerto " + Protocolo.PUERTO);
 
-            Scanner teclado = new Scanner(System.in);
-            System.out.print("¿Cuántos jugadores? ");
-            int numJugadores = teclado.nextInt();
+            // Scanner teclado = new Scanner(System.in);
+            // System.out.print("¿Cuántos jugadores? ");
+            // int numJugadores = teclado.nextInt();
 
-
-            List<Pregunta> preguntas;
+            // List<Pregunta> preguntas;
             try {
                 preguntas = new BancoPreguntas("datos/preguntas.xml").cargar();
             } catch (Exception e) {
@@ -36,9 +61,8 @@ public class ServidorKajoot {
             }
             System.out.println("Cargadas " + preguntas.size() + " preguntas");
 
-            // la partida arranca en su hilo y se queda en el await esperando
-            Partida partida = new Partida(preguntas, numJugadores);
-            pool.execute(partida);
+            abrirNueva();                       // primera partida, esperando el start
+            pool.execute(new ConsolaHost());    // hilo que lee el "start" del host
             
             while(true){
                 // los jugadores entran aqui y se unen a la partida
@@ -46,7 +70,7 @@ public class ServidorKajoot {
                     Socket cliente = ss.accept();
                     Jugador jugador = new Jugador(cliente);
                     
-                    pool.execute(new AtenderJugador(jugador, partida));
+                    pool.execute(new AtenderJugador(jugador));
 
                     System.out.println("Nueva conexion desde " + cliente.getInetAddress());
 

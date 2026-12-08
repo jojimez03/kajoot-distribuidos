@@ -10,11 +10,11 @@ import comun.Protocolo;
 public class AtenderJugador implements Runnable {
 
     private Jugador jugador;
-    private Partida partida;
+    // private Partida partida;
 
-    public AtenderJugador(Jugador jugador, Partida partida) {
+    public AtenderJugador(Jugador jugador) {
         this.jugador=jugador;
-        this.partida=partida;
+        // this.partida=partida;
     }
 
     // saludo, unirse a la partida y escuchar respuestas y se las pasa a la partida (registrarRespuesta)
@@ -35,10 +35,12 @@ public class AtenderJugador implements Runnable {
                 return;
             }
 
-            if(!partida.unirse(jugador)){
+            /*if(!partida.unirse(jugador)){
                 jugador.enviar(Protocolo.construir(Protocolo.ERROR, "error al entrar o partida llena"));
                 return;
-            }
+            }*/
+            Partida partida = ServidorKajoot.unir(jugador);
+
             System.out.println("Se ha unido " + jugador.getNombre());
         
 

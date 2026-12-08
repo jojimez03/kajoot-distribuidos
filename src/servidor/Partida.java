@@ -21,7 +21,8 @@ public class Partida implements Runnable{
     // cuantos jugadores se esperan.
     private int numJugadores;
 
-    private CountDownLatch jugadoresListos; // llega a 0 cuando se han unido todos
+    private CountDownLatch arranque;   // llega a 0 cuando el host escribe "start"
+    private boolean empezada;          // true en cuanto el host la arranca
     private CountDownLatch respuestasRonda; // llega a 0 cuando han respondido todos
 
     // numero de la pregunta actual
@@ -33,10 +34,10 @@ public class Partida implements Runnable{
     private Timer timer;
 
 
-    public Partida(List<Pregunta> preguntas, int numJugadores){
+    public Partida(List<Pregunta> preguntas){
         this.preguntas=preguntas;
-        this.numJugadores=numJugadores;
-        this.jugadoresListos=new CountDownLatch(numJugadores);
+        this.arranque=new CountDownLatch(1);
+        this.empezada=false;
 
         this.jugadores = new ArrayList<>();
 
@@ -46,28 +47,37 @@ public class Partida implements Runnable{
 
     // Mete a un Jugador en la partida. Devuelve false si ya está llena.
     public boolean unirse(Jugador j){
-        if(this.jugadores.size()!=numJugadores){
-            this.jugadores.add(j);
-            this.jugadoresListos.countDown();
-            return true;
-        }else{
+        if (empezada) {
             return false;
         }
+        jugadores.add(j);
+        return true;
+    }
+
+    // La arranca el host: los que estén dentro juegan, ya no entra nadie más
+    public synchronized void empezar() {
+        empezada = true;
+        arranque.countDown();
+    }
+
+    // Cuántos jugadores hay dentro (para no arrancar una partida vacía)
+    public synchronized int getNumJugadores() {
+        return jugadores.size();
     }
 
     // El bucle del juego
     public void run(){
         try{
-            // espero a que esten todos. En un futuro en vez de esperar a tener todos los jugadores esperados
-            // se leera desde teclado mediante otro hilo para empezar.
-            jugadoresListos.await();
+            // espero a que el host diga start.
+            arranque.await();
+            System.out.println("Empieza la partida con " + jugadores.size() + " jugadores");
 
             int numPreguntas=preguntas.size();
             this.preguntaActual=1;
 
             for(Pregunta p: preguntas){
                 // preparar la ronda antes de enviar la pregunta
-                respuestasRonda = new CountDownLatch(numJugadores);
+                respuestasRonda = new CountDownLatch(jugadores.size());
                 
                 String mensajePreg = p.toMensaje(preguntaActual, numPreguntas);
                 enviarATodos(mensajePreg);
