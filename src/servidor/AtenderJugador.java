@@ -49,8 +49,12 @@ public class AtenderJugador implements Runnable {
             while((linea=jugador.leer()) != null){ // leo las respuestas
                 String[] campos2 = Protocolo.partir(linea);
                 if(campos2.length == 3 && campos2[0].equals(Protocolo.RESPUESTA)){
-                    int n = Integer.parseInt(campos2[1]);
-                    partida.registrarRespuesta(jugador, n, campos2[2]);
+                    try{
+                        int n = Integer.parseInt(campos2[1]);
+                        partida.registrarRespuesta(jugador, n, campos2[2]);
+                    } catch (NumberFormatException e){
+                        // numero no válido, ignoro el mensaje
+                    }
                 }
 
 

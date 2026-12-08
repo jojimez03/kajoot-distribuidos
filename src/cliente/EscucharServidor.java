@@ -18,8 +18,8 @@ public class EscucharServidor implements Runnable {
         this.entrada=entrada;
     }
 
-    public int getPreguntaActual() { return preguntaActual; }
-    private void setPreguntaActual(int n) { preguntaActual = n; }
+    public synchronized int getPreguntaActual() { return preguntaActual; }
+    private synchronized void setPreguntaActual(int n) { preguntaActual = n; }
 
 
     // muestra los mensages del servidor segun su tipo
