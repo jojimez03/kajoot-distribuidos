@@ -5,7 +5,8 @@ para la asignatura **Sistemas Distribuidos** (Grado en Ingeniería Informática,
 
 Un servidor dirige las partidas y varios clientes se conectan por TCP para responder
 las mismas preguntas a la vez, con tiempo límite y ranking en directo.
-El servidor puede jugar partidas seguidas y varias a la vez.
+El servidor puede jugar partidas seguidas y varias a la vez, y los jugadores pueden usar
+un cliente de consola o un cliente con ventana (pueden mezclarse en la misma partida).
 
 ## Estructura
 
@@ -26,14 +27,15 @@ src/
 │   └── BancoPreguntas.java   Carga las preguntas desde el XML (DOM)
 └── cliente/
     ├── ClienteKajoot.java    Punto de entrada: lee el teclado y envía respuestas
-    └── EscucharServidor.java  Hilo que muestra todo lo que envía el servidor
+    ├── EscucharServidor.java  Hilo que muestra todo lo que envía el servidor
+    └── ClienteVentana.java    Cliente con ventana (Swing): botones de colores, cuenta atrás y ranking
 ```
 
 ## Cómo funciona una partida
 
 1. **Arranque.** El host inicia el servidor, que carga las preguntas del XML y abre
    la primera partida. La partida queda esperando en su propio hilo.
-2. **Conexión.** Cada jugador abre un cliente y escribe su nombre.
+2. **Conexión.** Cada jugador abre un cliente (de consola o de ventana) y escribe su nombre.
    El servidor le asigna un hilo propio y lo mete en la partida abierta.
 3. **Inicio.** Cuando el host escribe `start` en la consola del servidor, la partida empieza
    con los jugadores que haya, y se abre otra nueva para los que lleguen después.
@@ -43,8 +45,8 @@ src/
      (10 puntos por acierto);
    - la ronda termina cuando han respondido todos **o** se agotan los 20 segundos
      (a quien no ha contestado se le notifica "tiempo agotado");
-   - el servidor envía a todos el **ranking actualizado**.
-5. **Fin.** Tras la última pregunta, todos reciben el ranking final y los clientes se cierran.
+   - el servidor envía a todos el **ranking actualizado** y deja unos segundos para verlo.
+5. **Fin.** Tras la última pregunta, todos reciben el ranking final.
    El servidor sigue funcionando: mientras tanto, la siguiente partida ya se puede estar llenando o jugando.
 
 En la consola del servidor, cada mensaje indica de qué partida es:
@@ -90,3 +92,37 @@ Mensajes de texto, una línea por mensaje, con los campos separados por `|`.
 | S → C | `RESULTADO\|ACIERTO`, `FALLO` o `TIEMPO` | Corrección |
 | S → C | `RANKING\|Ana:30\|Jon:20` | Clasificación tras cada pregunta |
 | S → C | `FIN\|Ana:30\|Jon:20` | Ranking final |
+
+
+## Cómo ejecutarlo
+
+Requisitos: JDK 21.
+
+### Desde VS Code
+
+1. Abre la carpeta del proyecto en VS Code.
+2. **Servidor:** abre `src/servidor/ServidorKajoot.java` y pulsa **Run** encima del `main`.
+   En la terminal aparecerá `[Partida 1] Abierta: esperando jugadores`.
+3. **Jugadores:** abre `src/cliente/ClienteVentana.java` y pulsa **Run** una vez por cada jugador.
+   En cada ventana, deja la IP en `localhost`, escribe un nombre y pulsa **Entrar**.
+   (También se puede jugar desde la consola con `ClienteKajoot.java`).
+4. **Empezar:** cuando estén todos, escribe `start` en la terminal del servidor y pulsa Enter.
+
+### Desde la terminal
+
+Todos los comandos se ejecutan **desde la raíz del proyecto**
+(el servidor busca las preguntas en `datos/preguntas.xml`).
+
+```bash
+# 1. Compilar
+javac -encoding UTF-8 -d bin src/comun/*.java src/servidor/*.java src/cliente/*.java
+
+# 2. Arrancar el servidor
+java -cp bin servidor.ServidorKajoot
+
+# 3. En otra terminal por cada jugador
+java -cp bin cliente.ClienteVentana     # con ventana
+java -cp bin cliente.ClienteKajoot      # o de consola
+
+# 4. Cuando estén todos, escribir "start" en la terminal del servidor
+```
