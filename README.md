@@ -98,6 +98,14 @@ Mensajes de texto, una línea por mensaje, con los campos separados por `|`.
 
 Requisitos: JDK 21.
 
+### Forma rápida (doble clic)
+
+En la raíz del proyecto (junto a la carpeta `datos/`):
+
+1. Doble clic en **`Servidor.bat`**: se abre la consola del servidor.
+2. Doble clic en **`Kajoot.jar`** una vez por cada jugador: se abre la ventana del juego.
+3. Cuando estén todos, escribe `start` en la consola del servidor.
+
 ### Desde VS Code
 
 1. Abre la carpeta del proyecto en VS Code.
