@@ -33,8 +33,9 @@ public class Partida implements Runnable{
 
     private Timer timer;
 
+    private int id; // numero partida, para mensajes del servidor
 
-    public Partida(List<Pregunta> preguntas){
+    public Partida(List<Pregunta> preguntas, int id){
         this.preguntas=preguntas;
         this.arranque=new CountDownLatch(1);
         this.empezada=false;
@@ -43,6 +44,7 @@ public class Partida implements Runnable{
 
         this.hanRespondido= new HashSet<>();
         this.timer = new Timer();
+        this.id=id;
     }
 
     // Mete a un Jugador en la partida. Devuelve false si ya está llena.
@@ -70,7 +72,7 @@ public class Partida implements Runnable{
         try{
             // espero a que el host diga start.
             arranque.await();
-            System.out.println("Empieza la partida con " + jugadores.size() + " jugadores");
+            mostrarConId("Empieza la partida con " + jugadores.size() + " jugadores");
 
             int numPreguntas=preguntas.size();
             this.preguntaActual=1;
@@ -97,7 +99,7 @@ public class Partida implements Runnable{
 
             String rankingFinal = ranking();
             enviarATodos(Protocolo.construir(Protocolo.FIN, rankingFinal));
-            System.out.println("Partida terminada: " + rankingFinal);
+            mostrarConId("Partida terminada: " + rankingFinal);
 
         }catch (InterruptedException e){
             e.printStackTrace();
@@ -154,7 +156,7 @@ public class Partida implements Runnable{
             return;   // esa ronda ya terminó: la tarea ha llegado tarde
         }
 
-        System.out.println("Fin del tiempo para la pregunta " + n);
+        mostrarConId("Fin del tiempo para la pregunta " + n);
 
         for (Jugador j : jugadores) {
             if (!hanRespondido.contains(j)) {
@@ -163,6 +165,13 @@ public class Partida implements Runnable{
                 respuestasRonda.countDown();
             }
         }
+    }
+
+    public int getId() { return id; }
+
+    // Escribe en la consola del servidor indicando de qué partida es
+    private void mostrarConId(String mensaje) {
+        System.out.println("[Partida " + id + "] " + mensaje);
     }
 
 

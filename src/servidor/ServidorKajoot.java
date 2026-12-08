@@ -18,12 +18,13 @@ public class ServidorKajoot {
     private static Partida abierta;
     private static List<Pregunta> preguntas;
     private static ExecutorService pool;
+    private static int numPartidas=0;
 
     // Crea una partida vacía y se queda esperando el start
     private static void abrirNueva() {
-        abierta = new Partida(preguntas);
+        abierta = new Partida(preguntas, numPartidas);
         pool.execute(abierta);
-        System.out.println("Nueva partida abierta: esperando jugadores");
+        System.out.println("[Partida " + numPartidas + "] Abierta: esperando jugadores");
     }
 
     // La llama AtenderJugador: mete al jugador en la abierta y le dice en cuál está
@@ -35,7 +36,7 @@ public class ServidorKajoot {
     // La llama ConsolaHost con "start": arranca la abierta y abre otra
     public static synchronized void empezar() {
         if (abierta.getNumJugadores() == 0) {
-            System.out.println("No hay jugadores todavía");
+            System.out.println("[Partida " + numPartidas + "] No hay jugadores todavía");
             return;
         }
         abierta.empezar();

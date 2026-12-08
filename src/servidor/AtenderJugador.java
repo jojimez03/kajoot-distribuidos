@@ -20,6 +20,7 @@ public class AtenderJugador implements Runnable {
     // saludo, unirse a la partida y escuchar respuestas y se las pasa a la partida (registrarRespuesta)
     @Override
     public void run() {
+        Partida partida = null;
         try {
             String linea1 = jugador.leer();
 
@@ -39,9 +40,9 @@ public class AtenderJugador implements Runnable {
                 jugador.enviar(Protocolo.construir(Protocolo.ERROR, "error al entrar o partida llena"));
                 return;
             }*/
-            Partida partida = ServidorKajoot.unir(jugador);
+            partida = ServidorKajoot.unir(jugador);
 
-            System.out.println("Se ha unido " + jugador.getNombre());
+            System.out.println("[Partida " + partida.getId() + "] Se ha unido " + jugador.getNombre());
         
 
             String linea;
@@ -54,7 +55,7 @@ public class AtenderJugador implements Runnable {
 
 
             }
-            System.out.println(jugador.getNombre() + " se ha desconectado");
+            System.out.println("[Partida " + partida.getId() + "] " + jugador.getNombre() + " se ha desconectado");
         
 
         } catch (IOException e) {
