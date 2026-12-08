@@ -78,6 +78,7 @@ public class Partida implements Runnable{
             for(Pregunta p: preguntas){
                 // preparar la ronda antes de enviar la pregunta
                 respuestasRonda = new CountDownLatch(jugadores.size());
+                hanRespondido.clear();  // pregunta nueva --> todavia nadie ha respondido
                 
                 String mensajePreg = p.toMensaje(preguntaActual, numPreguntas);
                 enviarATodos(mensajePreg);
