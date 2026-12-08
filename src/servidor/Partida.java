@@ -112,6 +112,7 @@ public class Partida implements Runnable{
                 tarea.cancel();
 
                 enviarATodos(Protocolo.construir(Protocolo.RANKING, ranking()));
+                Thread.sleep(3000); // tiempo para ver el ranking
             }
 
             String rankingFinal = ranking();
