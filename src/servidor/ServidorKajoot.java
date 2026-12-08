@@ -22,6 +22,7 @@ public class ServidorKajoot {
 
     // Crea una partida vacía y se queda esperando el start
     private static void abrirNueva() {
+        numPartidas++;
         abierta = new Partida(preguntas, numPartidas);
         pool.execute(abierta);
         System.out.println("[Partida " + numPartidas + "] Abierta: esperando jugadores");

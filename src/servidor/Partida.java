@@ -100,6 +100,7 @@ public class Partida implements Runnable{
             String rankingFinal = ranking();
             enviarATodos(Protocolo.construir(Protocolo.FIN, rankingFinal));
             mostrarConId("Partida terminada: " + rankingFinal);
+            timer.cancel();
 
         }catch (InterruptedException e){
             e.printStackTrace();
